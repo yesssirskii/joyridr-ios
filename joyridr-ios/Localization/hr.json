@@ -24,7 +24,8 @@
     "delete": "Izbriši",
     "load_failed": "Učitavanje nije uspjelo",
     "save": "Spremi",
-    "show_more": "Prikaži više"
+    "show_more": "Prikaži više",
+    "clear": "Očisti"
   },
   "app": {
     "offline": {
@@ -233,8 +234,8 @@
     "rider": {
       "waiting_until": "{{driver}} ima vremena do {{time}} za potvrdu. Do tada ti ništa ne naplaćujemo.",
       "cancel_unconfirmed": "Vozač {{driver}} još nije potvrdio vožnju pa ti ništa neće biti naplaćeno.",
-      "cancel_refund": "Do vožnje je više od 24 sata pa ti se vraća cijeli iznos.",
-      "cancel_no_refund": "Do vožnje je manje od 24 sata pa nema povrata novca.",
+      "cancel_refund": "Do vožnje je više od {{hours}} sati, pa dobivaš puni povrat novca.",
+      "cancel_no_refund": "Do vožnje je manje od {{hours}} sati, pa nema povrata novca.",
       "your_note": "Tvoja napomena",
       "title": "Tvoja vožnja",
       "address_after_confirm": "{{title}}. Adresa se prikazuje kad {{driver}} potvrdi.",
@@ -259,7 +260,9 @@
         "late_cancel": "Za ovo kasno otkazivanje nema povrata novca.",
         "expired": "Vozač {{driver}} nije odgovorio na vrijeme. Ništa ti nije naplaćeno."
       },
-      "pay_now": "Plati {{price}}"
+      "pay_now": "Plati {{price}}",
+      "free_cancel_until": "Besplatno otkazivanje do {{time}}.",
+      "free_cancel_over": "Besplatno otkazivanje završilo je {{time}}. Otkazivanje sada nema povrata."
     },
     "details": "Detalji vožnje",
     "duration": "Trajanje",
@@ -333,7 +336,10 @@
         "late_cancel": "Otkazano je kasno pa ipak dobivaš uplatu.",
         "expired": "Odgovor nije stigao na vrijeme. Putniku {{name}} ništa nije naplaćeno."
       }
-    }
+    },
+    "type": "Vrsta",
+    "distance": "Udaljenost",
+    "distance_value": "{{km}} km × {{price}}/km"
   },
   "reviews": {
     "stars": {
@@ -377,9 +383,26 @@
       "spot_prompt": "Predloženo mjesto (neobavezno)",
       "pick_time": "Odaberi termin",
       "request": "Zatraži vožnju · {{price}}",
-      "charge_note": "Plaćaš tek kad {{driver}} potvrdi. Besplatno otkazivanje do 24 h prije vožnje.",
+      "charge_note": "Naplaćuje se tek kad {{driver}} potvrdi.",
       "error_location_denied": "Dopusti pristup lokaciji da {{driver}} zna gdje te pokupiti ili odaberi drugo mjesto susreta.",
-      "error_location_unavailable": "Lokacija nije pronađena. Pokušaj ponovno ili odaberi drugo mjesto susreta."
+      "error_location_unavailable": "Lokacija nije pronađena. Pokušaj ponovno ili odaberi drugo mjesto susreta.",
+      "ride_type": "Vrsta vožnje",
+      "route": "Ruta",
+      "length_from_route": "Vožnja traje {{duration}}, prema ruti.",
+      "pick_route_first": "Prvo odaberi kamo ideš. Slobodni termini ovise o trajanju vožnje.",
+      "pickup_title": "Mjesto preuzimanja",
+      "spot_title": "Mjesto susreta",
+      "destination_title": "Odredište",
+      "pickup_pin_placeholder": "Odaberi mjesto preuzimanja na karti",
+      "spot_pin_placeholder": "Predloži mjesto na karti (neobavezno)",
+      "destination": "Kamo?",
+      "destination_placeholder": "Odaberi odredište na karti",
+      "route_hint": "Označi polazak i odredište da vidiš cijenu.",
+      "distance": "{{km}} km",
+      "per_km": "{{price}} po km",
+      "pin_dropped": "Označeno na karti",
+      "cancellation_policy": "Besplatno otkazivanje do {{time}} ({{hours}} h prije). Nakon toga nema povrata novca.",
+      "route_hint_destination": "Označi odredište da vidiš cijenu."
     },
     "sent": {
       "title": "Zahtjev poslan!",
@@ -404,7 +427,8 @@
       "agree": "Dogovorit ćemo mjesto",
       "pick_me_up_detail": "{{driver}} dolazi na tvoju trenutnu lokaciju.",
       "go_to_driver_detail": "Adresa se prikazuje kad {{driver}} potvrdi.",
-      "agree_detail": "Predloži mjesto sada ili se dogovorite u chatu."
+      "agree_detail": "Predloži mjesto sada ili se dogovorite u chatu.",
+      "pick_me_up_pin_detail": "{{driver}} te preuzima na mjestu koje označiš na karti."
     }
   },
   "cars": {
@@ -505,7 +529,10 @@
       "review_note_new": "Naš tim pregledava svaki auto prije nego ga JoyRideri mogu vidjeti.",
       "review_note_edit": "Promjena marke, modela, godine ili kategorije ponovno šalje auto na pregled.",
       "cover": "Naslovna",
-      "remove_photo": "Ukloni fotografiju"
+      "remove_photo": "Ukloni fotografiju",
+      "price_per_km": "Cijena po km",
+      "price_per_km_note": "Samo za vožnje do odredišta: putnik plaća ovo po km od polaska do odredišta. Ostavi prazno da isključiš vožnje do odredišta za ovaj auto.",
+      "error_price_per_km": "Cijena po km treba biti između 0,10 i 100."
     }
   },
   "moderation": {
@@ -810,6 +837,51 @@
         "other": "{{count}} vožnji"
       },
       "load_failed": "Sve vožnje se nisu mogle učitati"
+    }
+  },
+  "ride_type": {
+    "joyride": "Joyride",
+    "destination": "Vožnja do odredišta"
+  },
+  "route": {
+    "pickup": "Polazak",
+    "destination": "Odredište"
+  },
+  "location_picker": {
+    "search": "Traži mjesto ili adresu",
+    "unknown_address": "Označena lokacija",
+    "outside_area": "To je izvan područja u kojem vozač preuzima. Pomakni oznaku bliže.",
+    "confirm": "Koristi ovu lokaciju",
+    "my_location": "Moja lokacija"
+  },
+  "payouts": {
+    "title": "Isplate",
+    "manage": "Isplate i zarada",
+    "account": "Račun za isplate",
+    "ready": "Isplate su postavljene",
+    "how_it_works": "Nakon svake vožnje tvoj dio (cijena umanjena za JOYRIDR naknadu od {{percent}}%) šalje se na tvoj račun oko 15 minuta nakon kraja vožnje. Stripe ga zatim isplaćuje na tvoju banku.",
+    "open_dashboard": "Otvori Stripe nadzornu ploču",
+    "setup_title": "Postavi isplate da dobiješ novac",
+    "continue_setup_title": "Dovrši postavljanje isplata",
+    "setup_detail": "JOYRIDR isplaćuje vozače preko Stripea. Jednom dodaj svoje podatke i bankovni račun; nakon toga dobivaš cijenu svake vožnje umanjenu za JOYRIDR naknadu od {{percent}}%. Isplate čekaju dok ovo ne dovršiš.",
+    "setup": "Postavi isplate",
+    "continue_setup": "Nastavi postavljanje",
+    "pending": "Na putu",
+    "paid": "Isplaćeno",
+    "history": "Nedavne isplate",
+    "empty": "Isplate za tvoje vožnje pojavit će se ovdje kad budu završene.",
+    "of_price": "od {{price}}",
+    "ride_price": "Cijena vožnje",
+    "fee": "JOYRIDR naknada",
+    "you_earn": "Zarađuješ",
+    "status": {
+      "not_due": "Isplaćuje se nakon vožnje",
+      "scheduled": "Isplata zakazana",
+      "scheduled_at": "Isplata zakazana za {{time}}",
+      "waiting_for_setup": "Čeka da postaviš isplate",
+      "sent": "Poslano",
+      "sent_at": "Poslano {{time}}",
+      "none": "Nema isplate (nije naplaćeno)"
     }
   }
 }

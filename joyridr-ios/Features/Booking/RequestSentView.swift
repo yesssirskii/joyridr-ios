@@ -33,6 +33,12 @@ struct RequestSentView: View {
                         LabeledValue(label: t("booking.sent.car"), value: t("booking.sent.car_with", ["car": ride.car.name, "driver": ride.driver.displayName]))
                         LabeledValue(label: t("ride.when"), value: whenText)
                         LabeledValue(label: t("ride.meeting_point"), value: meetingText)
+                        if ride.isDestination, let destination = ride.destination {
+                            LabeledValue(label: t("route.destination"), value: [
+                                destination.address ?? t("booking.new.pin_dropped"),
+                                ride.distanceKm.map { t("booking.new.distance", ["km": $0.formatted(.number.precision(.fractionLength(1)).locale(Localizer.shared.locale))]) },
+                            ].compactMap { $0 }.joined(separator: " · "))
+                        }
                         LabeledValue(label: t("ride.price"), value: ride.price.price(ride.currency))
                     }
                 }

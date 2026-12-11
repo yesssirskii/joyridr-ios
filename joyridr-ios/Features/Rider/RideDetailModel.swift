@@ -33,13 +33,16 @@ final class RideDetailModel {
         case .awaitingPayment, .requested:
             t("ride.rider.cancel_unconfirmed", ["driver": driverFirstName])
         case .confirmed:
-            ride.startsAt.timeIntervalSinceNow >= 24 * 3600
-                ? t("ride.rider.cancel_refund")
-                : t("ride.rider.cancel_no_refund")
+            Date.now <= ride.refundDeadline
+                ? t("ride.rider.cancel_refund", ["hours": hoursBeforeStart])
+                : t("ride.rider.cancel_no_refund", ["hours": hoursBeforeStart])
         default:
             ""
         }
     }
+
+    /// The free-cancellation window in hours, as the backend set it for this ride.
+    private var hoursBeforeStart: Int { Int((ride.startsAt.timeIntervalSince(ride.refundDeadline) / 3600).rounded()) }
 
     /// Picks up changes made elsewhere, e.g. the driver confirming while this sheet is open.
     func refresh() async {

@@ -16,6 +16,8 @@ nonisolated struct CarSummary: Codable, Hashable, Identifiable {
     let pricePerHour: Decimal
     let currency: String
     let photoUrl: String?
+    /// Set when the car can be booked for destination rides.
+    var pricePerKm: Decimal? = nil
 
     var name: String { "\(make) \(model)" }
 }
@@ -29,6 +31,8 @@ nonisolated struct DriverSummary: Codable, Hashable, Identifiable {
     let isVerified: Bool
     let ratingAverage: Double
     let ratingCount: Int
+    /// How far the driver picks riders up.
+    var serviceRadiusKm: Int? = nil
 }
 
 /// One row of `GET /api/cars/nearby` (one per car).
@@ -90,6 +94,8 @@ nonisolated struct CarDetail: Codable, Hashable, Identifiable {
     let licensePlate: String?
     /// Only sent to the car's owner, when an admin rejected the car.
     let rejectionReason: String?
+    /// Destination rides only. Nil: the car isn't offered for destination rides.
+    var pricePerKm: Decimal? = nil
 
     var name: String { "\(make) \(model)" }
 
@@ -120,6 +126,8 @@ nonisolated struct UpsertCarRequest: Encodable {
     let pricePerHour: Decimal
     let currency: String
     let isActive: Bool
+    /// Destination rides only; nil turns them off for this car.
+    let pricePerKm: Decimal?
 }
 
 extension CarCategory {

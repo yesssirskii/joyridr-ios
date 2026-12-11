@@ -76,6 +76,14 @@ struct CarEditorView: View {
                             EditorField(t("ride.price"), text: $model.pricePerHour, prompt: "180", suffix: "€/h")
                                 .keyboardType(.decimalPad)
                             EditorDivider()
+                            EditorField(t("cars.editor.price_per_km"), text: $model.pricePerKm, prompt: "2.50", suffix: "€/km")
+                                .keyboardType(.decimalPad)
+                            Text(t("cars.editor.price_per_km_note"))
+                                .font(.caption)
+                                .foregroundStyle(Theme.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.bottom, 8)
+                            EditorDivider()
                             Stepper(value: $model.seats, in: 1...8) {
                                 HStack {
                                     Text(t("cars.editor.seats")).foregroundStyle(Theme.textSecondary)

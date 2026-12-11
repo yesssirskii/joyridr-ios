@@ -8,6 +8,13 @@ struct NewRideView: View {
     @State private var model: NewRideModel
     @State private var showDetails = false
     @State private var keyboardVisible = false
+    @State private var picking: PickerTarget?
+
+    /// Which pin the map picker is choosing.
+    private enum PickerTarget: String, Identifiable {
+        case meeting, destination
+        var id: String { rawValue }
+    }
 
     init(car: NearbyCar) {
         _model = State(initialValue: NewRideModel(car: car))
@@ -48,6 +55,17 @@ struct NewRideView: View {
         .sheet(isPresented: $showDetails) {
             CarInfoSheet(carID: model.car.car.id, driverID: model.car.driver.id)
         }
+        .sheet(item: $picking) { target in
+            switch target {
+            case .meeting:
+                LocationPickerView(
+                    title: model.meetingPoint == .driverComesToRider ? t("booking.new.pickup_title") : t("booking.new.spot_title"),
+                    initial: model.meetingLocation,
+                    area: model.meetingPoint == .driverComesToRider ? model.pickupArea : nil) { model.meetingLocation = $0 }
+            case .destination:
+                LocationPickerView(title: t("booking.new.destination_title"), initial: model.destination) { model.destination = $0 }
+            }
+        }
     }
 
     // MARK: Form
@@ -57,16 +75,35 @@ struct NewRideView: View {
             VStack(alignment: .leading, spacing: 26) {
                 carSummary
 
-                BookingSection(t("booking.new.date_time")) {
-                    VStack(alignment: .leading, spacing: 18) {
-                        dayStrip
-                        durationPicker
-                        slotGrid
+                if model.offersDestination {
+                    Picker(t("booking.new.ride_type"), selection: $model.rideType) {
+                        ForEach(RideType.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                if model.rideType == .destination {
+                    BookingSection(t("booking.new.route")) {
+                        routeSection
+                    }
+                } else {
+                    BookingSection(t("ride.meeting_point")) {
+                        meetingPointOptions
                     }
                 }
 
-                BookingSection(t("ride.meeting_point")) {
-                    meetingPointOptions
+                BookingSection(t("booking.new.date_time")) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        dayStrip
+                        if model.rideType == .joyride {
+                            durationPicker
+                        } else if let quote = model.quote {
+                            Label(t("booking.new.length_from_route", ["duration": durationLabel(quote.durationMinutes)]), systemImage: "clock")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        slotGrid
+                    }
                 }
 
                 BookingSection(t("booking.new.note")) {
@@ -86,8 +123,11 @@ struct NewRideView: View {
         .trackKeyboard($keyboardVisible)
         // Reloads the free times whenever the day or duration changes, and cancels the previous load.
         .task(id: model.slotsQuery) { await model.loadSlots() }
+        .task(id: model.quoteRequest) { await model.loadQuote() }
         .animation(.snappy, value: model.selectedSlot)
         .animation(.snappy, value: model.meetingPoint)
+        .animation(.snappy, value: model.rideType)
+        .animation(.snappy, value: model.quote)
     }
 
     /// Compact car summary with the button that opens the full car and driver details.
@@ -154,6 +194,11 @@ struct NewRideView: View {
                     .buttonStyle(ChipStyle(isSelected: false))
             }
             .frame(maxWidth: .infinity)
+        case .needsRoute:
+            Text(t("booking.new.pick_route_first"))
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
         case .loaded where model.slots.isEmpty:
             Text(t("booking.new.no_slots"))
                 .font(.footnote)
@@ -174,7 +219,7 @@ struct NewRideView: View {
     private var meetingPointOptions: some View {
         let driver = model.car.driver.firstName
         return VStack(alignment: .leading, spacing: 14) {
-            ForEach(MeetingPointType.allCases, id: \.self) { option in
+            ForEach(model.meetingOptions, id: \.self) { option in
                 Button {
                     model.meetingPoint = option
                 } label: {
@@ -197,15 +242,87 @@ struct NewRideView: View {
             }
 
             if model.meetingPoint != .riderComesToDriver {
-                TextField("", text: $model.address, prompt: Text(model.meetingPoint == .driverComesToRider
-                    ? t("booking.new.address_prompt") : t("booking.new.spot_prompt")).foregroundStyle(Theme.textSecondary))
-                    .textContentType(.fullStreetAddress)
-                    .padding(.horizontal, 16)
-                    .frame(height: 46)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+                pinButton(
+                    location: model.meetingLocation,
+                    placeholder: model.meetingPoint == .driverComesToRider ? t("booking.new.pickup_pin_placeholder") : t("booking.new.spot_pin_placeholder"),
+                    systemImage: "mappin.and.ellipse") { picking = .meeting }
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
+    }
+
+    /// Destination ride: where to start, where to go, and the price for it.
+    private var routeSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            meetingPointOptions
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(t("booking.new.destination")).font(.subheadline.weight(.semibold))
+                pinButton(location: model.destination, placeholder: t("booking.new.destination_placeholder"),
+                          systemImage: "flag.checkered") { picking = .destination }
+            }
+
+            if let destination = model.destination {
+                RouteMapView(from: model.routeStart, to: destination.coordinate)
+            }
+
+            quoteSummary
+        }
+    }
+
+    @ViewBuilder
+    private var quoteSummary: some View {
+        switch model.quoteState {
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity)
+        case let .failed(message):
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.orange)
+        case .idle:
+            if let quote = model.quote {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Label(t("booking.new.distance", ["km": quote.distanceKm.formatted(.number.precision(.fractionLength(1)).locale(Localizer.shared.locale))]), systemImage: "road.lanes")
+                        Spacer()
+                        Label(durationLabel(quote.travelMinutes), systemImage: "clock")
+                    }
+                    .font(.subheadline)
+                    HStack {
+                        Text(t("booking.new.per_km", ["price": quote.pricePerKm.price(quote.currency)]))
+                            .foregroundStyle(Theme.textSecondary)
+                        Spacer()
+                        Text(quote.price.price(quote.currency)).font(.title3.weight(.bold))
+                    }
+                    .font(.subheadline)
+                }
+            } else if model.destination == nil || (model.meetingPoint == .driverComesToRider && model.meetingLocation == nil) {
+                Text(model.meetingPoint == .driverComesToRider ? t("booking.new.route_hint") : t("booking.new.route_hint_destination"))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    /// A row that shows the chosen spot (or a placeholder) and opens the map picker.
+    private func pinButton(location: PickedLocation?, placeholder: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage).foregroundStyle(Theme.accentRed)
+                Text(location.map { $0.address ?? t("booking.new.pin_dropped") } ?? placeholder)
+                    .foregroundStyle(location == nil ? Theme.textSecondary : .white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "map").foregroundStyle(Theme.textSecondary)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 46)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 23))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Bottom bar
@@ -218,20 +335,38 @@ struct NewRideView: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
                     Spacer()
-                    Text(model.totalPrice.price(model.car.car.currency))
-                        .font(.headline)
+                    if let price = model.totalPrice {
+                        Text(price.price(model.car.car.currency))
+                            .font(.headline)
+                    }
                 }
                 .transition(.opacity)
             }
 
+            if let deadline = model.refundDeadline {
+                // The cancellation rule, before the rider commits to anything.
+                Label(t("booking.new.cancellation_policy", [
+                    "time": model.format(deadline, .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()),
+                    "hours": model.freeCancellationHours,
+                ]), systemImage: "arrow.uturn.backward.circle")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                    .transition(.opacity)
+            }
+
             FormError(message: model.errorMessage)
 
-            Button(model.selectedSlot == nil ? t("booking.new.pick_time") : t("booking.new.request", ["price": model.totalPrice.price(model.car.car.currency)])) {
+            Button(model.selectedSlot == nil || model.totalPrice == nil
+                   ? t("booking.new.pick_time")
+                   : t("booking.new.request", ["price": (model.totalPrice ?? 0).price(model.car.car.currency)])) {
                 Task { await model.requestRide() }
             }
             .buttonStyle(.primary(isLoading: model.isSubmitting))
             .disabled(!model.canSubmit)
-            .opacity(model.selectedSlot == nil ? 0.5 : 1)
+            .opacity(model.canSubmit ? 1 : 0.5)
 
             Text(t("booking.new.charge_note", ["driver": model.car.driver.firstName]))
                 .font(.caption)

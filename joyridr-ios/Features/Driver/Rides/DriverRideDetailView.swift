@@ -33,9 +33,11 @@ struct DriverRideDetailView: View {
                     BookingSection(t("ride.details")) {
                         VStack(alignment: .leading, spacing: 14) {
                             LabeledValue(label: t("booking.sent.car"), value: ride.car.name)
+                            LabeledValue(label: t("ride.type"), value: ride.rideType.title)
                             LabeledValue(label: t("ride.when"), value: whenText)
                             LabeledValue(label: t("ride.duration"), value: durationLabel(ride.durationMinutes))
                             meetingPoint
+                            RideDestinationDetails(ride: ride)
                             if let phone = ride.rider.phoneNumber {
                                 HStack {
                                     LabeledValue(label: t("ride.phone_of", ["name": model.riderFirstName]), value: phone)
@@ -52,9 +54,14 @@ struct DriverRideDetailView: View {
                     }
 
                     BookingSection(t("ride.payment")) {
-                        HStack(alignment: .firstTextBaseline) {
-                            LabeledValue(label: paymentText, value: ride.price.price(ride.currency))
-                            Spacer()
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack(alignment: .firstTextBaseline) {
+                                LabeledValue(label: paymentText, value: ride.price.price(ride.currency))
+                                Spacer()
+                            }
+                            if let earnings = ride.earnings {
+                                RideEarningsSection(earnings: earnings)
+                            }
                         }
                     }
 

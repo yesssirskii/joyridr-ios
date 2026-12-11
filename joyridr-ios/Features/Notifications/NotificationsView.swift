@@ -205,14 +205,16 @@ private extension NotificationKind {
         case .carApproved: "car.fill"
         case .carRejected: "exclamationmark.triangle.fill"
         case .newReview: "star.fill"
+        case .payoutSent: "eurosign.circle.fill"
+        case .payoutSetupNeeded: "building.columns.fill"
         case .unknown: "bell.fill"
         }
     }
 
     var color: Color {
         switch self {
-        case .rideConfirmed, .rideCompleted, .carApproved: Theme.available
-        case .rideRequested, .rideRequestReminder, .carRejected: .orange
+        case .rideConfirmed, .rideCompleted, .carApproved, .payoutSent: Theme.available
+        case .rideRequested, .rideRequestReminder, .carRejected, .payoutSetupNeeded: .orange
         case .rideStarted, .newReview: .yellow
         case .meetingPointUpdated, .unknown: Theme.accentRed
         case .rideDeclined, .rideCancelled, .rideExpired: Theme.textSecondary

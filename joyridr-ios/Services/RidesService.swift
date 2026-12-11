@@ -24,6 +24,11 @@ struct RidesService {
         try await api.post("/api/rides", body: request)
     }
 
+    /// Price, distance and length of a destination ride. The backend works it out from Apple Maps.
+    func quote(_ request: RideQuoteRequest) async throws -> RideQuote {
+        try await api.post("/api/rides/quote", body: request)
+    }
+
     /// What Stripe's payment sheet needs for a ride that's waiting for payment.
     func paymentSheet(_ rideID: Ride.ID) async throws -> PaymentSheetInfo {
         try await api.get("/api/rides/\(rideID.uuidString)/payment-sheet")
@@ -51,7 +56,7 @@ struct RidesService {
         try await api.post("/api/rides/\(rideID.uuidString)/complete")
     }
 
-    /// Rider: free (or full refund) until 24 h before a confirmed ride. Driver: always a full refund for the rider.
+    /// Rider: free (or full refund) until 12 h before a confirmed ride. Driver: always a full refund for the rider.
     func cancel(_ rideID: Ride.ID, reason: String? = nil) async throws -> Ride {
         try await api.post("/api/rides/\(rideID.uuidString)/cancel", body: ReasonRequest(reason: reason))
     }

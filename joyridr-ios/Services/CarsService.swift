@@ -52,10 +52,12 @@ struct CarsService {
     // MARK: Booking
 
     /// `date` is "yyyy-MM-dd" in the driver's time zone.
-    func slots(carID: UUID, date: String, durationMinutes: Int) async throws -> SlotsResponse {
+    /// For destination rides pass the quote's duration; the price in the response is then the hourly one, so use the quote's.
+    func slots(carID: UUID, date: String, durationMinutes: Int, type: RideType = .joyride) async throws -> SlotsResponse {
         try await api.get("/api/cars/\(carID.uuidString)/slots", query: [
             "date": date,
             "durationMinutes": String(durationMinutes),
+            "type": type.rawValue,
         ])
     }
 }
