@@ -4,6 +4,8 @@ import SwiftUI
 struct JoyridrApp: App {
     /// Created once and shared with every screen through the environment.
     @State private var session = SessionStore()
+    /// Receives the push device token and push taps.
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
         WindowGroup {

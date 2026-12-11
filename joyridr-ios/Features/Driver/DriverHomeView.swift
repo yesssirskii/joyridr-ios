@@ -22,5 +22,8 @@ struct DriverHomeView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await notificationBadge.refresh() } }
         }
+        .onChange(of: PushRouter.shared.receivedCount) {
+            Task { await notificationBadge.refresh() }
+        }
     }
 }

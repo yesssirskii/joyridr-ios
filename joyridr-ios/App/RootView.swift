@@ -3,6 +3,7 @@ import SwiftUI
 /// Decides what to show: login, the rider app or the driver app.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
+    @State private var pushRouter = PushRouter.shared
 
     var body: some View {
         ZStack {
@@ -24,6 +25,16 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.state)
+        // A tapped push opens its ride or chat, once someone is signed in.
+        .sheet(item: Binding(
+            get: { session.me == nil ? nil : pushRouter.pending },
+            set: { pushRouter.pending = $0 })
+        ) { route in
+            PushDestinationView(route: route)
+        }
+        .onChange(of: session.me?.user.id) { _, userID in
+            if userID != nil { Task { await PushService.shared.start() } }
+        }
         // Dates, times and system controls (pickers, relative times) follow the app's language.
         .environment(\.locale, Localizer.shared.locale)
         .task {
