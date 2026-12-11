@@ -1,0 +1,7 @@
+# JOYRIDR iOS — instructions for Claude
+
+The project-wide rules live in the backend repo, next to this folder:
+
+@../joyridr/CLAUDE.md
+
+Documentation (functional, technical, architecture) is in `../joyridr/docs/`.
