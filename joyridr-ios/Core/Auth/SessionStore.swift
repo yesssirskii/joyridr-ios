@@ -77,6 +77,8 @@ final class SessionStore {
     /// After the account was deleted on the server: back to login, with a confirmation there.
     /// The tokens are already revoked, so there's nothing to tell the server.
     func accountDeleted() {
+        // The server already removed the account's push tokens.
+        PushService.shared.setBadge(0)
         tokens.clear()
         signedOutNotice = t("auth.account_deleted_notice")
         state = .signedOut
@@ -84,8 +86,10 @@ final class SessionStore {
 
     func logout() async {
         let refreshToken = tokens.current?.refreshToken
-        tokens.clear()
         state = .signedOut
+        // Needs the old session to remove this phone's push token, so it goes before the tokens are cleared.
+        await PushService.shared.unregister()
+        tokens.clear()
         if let refreshToken {
             await auth.logout(refreshToken: refreshToken)
         }

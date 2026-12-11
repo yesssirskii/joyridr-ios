@@ -869,5 +869,8 @@
       "sent_at": "Sent {{time}}",
       "none": "No payout (not charged)"
     }
+  },
+  "push": {
+    "open_failed": "Couldn't open this notification"
   }
 }

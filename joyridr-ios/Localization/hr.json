@@ -883,5 +883,8 @@
       "sent_at": "Poslano {{time}}",
       "none": "Nema isplate (nije naplaćeno)"
     }
+  },
+  "push": {
+    "open_failed": "Obavijest se nije mogla otvoriti"
   }
 }
