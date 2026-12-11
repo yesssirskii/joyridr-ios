@@ -74,6 +74,22 @@ struct ProfileView: View {
                             }
 
                             BaseLocationSection(driver: driver)
+
+                            BookingSection(t("payouts.title")) {
+                                NavigationLink {
+                                    PayoutsView()
+                                } label: {
+                                    HStack {
+                                        Label(t("payouts.manage"), systemImage: "eurosign.circle")
+                                            .foregroundStyle(.white)
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .foregroundStyle(Theme.textSecondary)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
 

@@ -29,6 +29,8 @@ final class CarEditorModel {
     var topSpeed = ""
     var seats = 1
     var pricePerHour = ""
+    /// Destination rides only; empty turns them off for this car.
+    var pricePerKm = ""
     var description = ""
     var licensePlate = ""
     var isActive = true
@@ -60,6 +62,7 @@ final class CarEditorModel {
         topSpeed = car.topSpeedKmh.map(String.init) ?? ""
         seats = car.passengerSeats
         pricePerHour = "\(car.pricePerHour)"
+        pricePerKm = car.pricePerKm.map { "\($0)" } ?? ""
         description = car.description ?? ""
         licensePlate = car.licensePlate ?? ""
         isActive = car.isActive
@@ -178,7 +181,7 @@ final class CarEditorModel {
         let transmission: Transmission
         let horsepower, zeroToHundred, topSpeed: String
         let seats: Int
-        let pricePerHour, description, licensePlate: String
+        let pricePerHour, pricePerKm, description, licensePlate: String
         let isActive: Bool
     }
 
@@ -186,7 +189,7 @@ final class CarEditorModel {
         EditableValues(
             make: make, model: model, year: year, color: color, category: category, transmission: transmission,
             horsepower: horsepower, zeroToHundred: zeroToHundred, topSpeed: topSpeed, seats: seats,
-            pricePerHour: pricePerHour, description: description, licensePlate: licensePlate, isActive: isActive)
+            pricePerHour: pricePerHour, pricePerKm: pricePerKm, description: description, licensePlate: licensePlate, isActive: isActive)
     }
 
     /// Checks the fields with the same limits as the backend, so mistakes show up right away.
@@ -210,6 +213,10 @@ final class CarEditorModel {
             guard let speed, (50...600).contains(speed) else { return fail(t("cars.editor.error_top_speed")) }
         }
         guard let price = Self.decimal(pricePerHour), price >= 1, price <= 100_000 else { return fail(t("cars.editor.error_price")) }
+        let perKm = Self.decimal(pricePerKm)
+        if !pricePerKm.trimmingCharacters(in: .whitespaces).isEmpty {
+            guard let perKm, perKm >= 0.1, perKm <= 100 else { return fail(t("cars.editor.error_price_per_km")) }
+        }
 
         let trimmedDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPlate = licensePlate.trimmingCharacters(in: .whitespaces)
@@ -219,7 +226,7 @@ final class CarEditorModel {
             zeroToHundredSeconds: acceleration, topSpeedKmh: speed, passengerSeats: seats,
             description: trimmedDescription.isEmpty ? nil : trimmedDescription,
             licensePlate: trimmedPlate.isEmpty ? nil : trimmedPlate,
-            pricePerHour: price, currency: car?.currency ?? "EUR", isActive: isActive)
+            pricePerHour: price, currency: car?.currency ?? "EUR", isActive: isActive, pricePerKm: perKm)
     }
 
     private func fail(_ message: String) -> UpsertCarRequest? {

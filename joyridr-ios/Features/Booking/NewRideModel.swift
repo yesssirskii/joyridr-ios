@@ -2,19 +2,27 @@ import CoreLocation
 import Foundation
 import Observation
 
-/// Everything the "New ride" sheet needs: the driver's schedule, free start times for the picked
-/// day and duration, the meeting point, and sending the request.
+/// Everything the "New ride" sheet needs: the ride type, the driver's schedule, free start times for the
+/// picked day and duration, the meeting point (and destination), the price, and sending the request.
 @Observable
 final class NewRideModel {
     enum SlotsState: Equatable {
         case loading, loaded
+        case failed(String)
+        /// Destination ride without a price yet: the length of the ride (and so the free times) comes from the route.
+        case needsRoute
+    }
+
+    enum QuoteState: Equatable {
+        case idle, loading
         case failed(String)
     }
 
     /// What the free times depend on. The view reloads them whenever this changes (`.task(id:)`).
     struct SlotsQuery: Equatable {
         let day: Date
-        let duration: Int
+        let duration: Int?
+        let type: RideType
     }
 
     static let durations = [30, 60, 90, 120, 180, 240]
@@ -33,9 +41,28 @@ final class NewRideModel {
     private(set) var price: Decimal?
     var selectedSlot: TimeSlot?
 
+    var rideType: RideType = .joyride {
+        didSet {
+            guard rideType != oldValue else { return }
+            selectedSlot = nil
+            // Destination rides start at the rider's pin or at the driver's place.
+            if rideType == .destination, !Self.destinationMeetingPoints.contains(meetingPoint) {
+                meetingPoint = .riderComesToDriver
+            }
+        }
+    }
     var meetingPoint: MeetingPointType = .riderComesToDriver
-    var address = ""
+    /// The pin for "Pick me up" or "Agree on a spot".
+    var meetingLocation: PickedLocation?
+    var destination: PickedLocation?
     var note = ""
+
+    private(set) var quote: RideQuote?
+    private(set) var quoteState: QuoteState = .idle
+    /// Hours before the start until which cancelling is free. The backend sends it; 12 until then.
+    private(set) var freeCancellationHours = 12
+
+    static let destinationMeetingPoints: [MeetingPointType] = [.driverComesToRider, .riderComesToDriver]
 
     private(set) var isSubmitting = false
     var errorMessage: String?
@@ -67,12 +94,59 @@ final class NewRideModel {
         return (0..<14).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
-    var slotsQuery: SlotsQuery { SlotsQuery(day: selectedDay, duration: duration) }
+    /// Destination rides need a price per km on the car.
+    var offersDestination: Bool { car.car.pricePerKm != nil }
 
-    /// Exact price from the server once slots have loaded; an estimate before that.
-    var totalPrice: Decimal { price ?? car.car.pricePerHour * Decimal(duration) / 60 }
+    var meetingOptions: [MeetingPointType] {
+        rideType == .destination ? Self.destinationMeetingPoints : MeetingPointType.allCases
+    }
 
-    var canSubmit: Bool { selectedSlot != nil && !isSubmitting }
+    /// How long the ride blocks the driver: picked for a joyride, from the route for a destination ride.
+    var effectiveDuration: Int? { rideType == .joyride ? duration : quote?.durationMinutes }
+
+    var slotsQuery: SlotsQuery { SlotsQuery(day: selectedDay, duration: effectiveDuration, type: rideType) }
+
+    /// What the price depends on. Nil until there's enough to ask for one.
+    var quoteRequest: RideQuoteRequest? {
+        guard rideType == .destination, let destination else { return nil }
+        let pickup = meetingPoint == .driverComesToRider ? meetingLocation : nil
+        if meetingPoint == .driverComesToRider && pickup == nil { return nil }
+        return RideQuoteRequest(carId: car.car.id, meetingPointType: meetingPoint,
+                                pickupLatitude: pickup?.latitude, pickupLongitude: pickup?.longitude,
+                                destinationLatitude: destination.latitude, destinationLongitude: destination.longitude)
+    }
+
+    /// Joyride: the exact price from the server once slots have loaded, an estimate before that.
+    /// Destination ride: the quote's price (nil until it has loaded).
+    var totalPrice: Decimal? {
+        switch rideType {
+        case .joyride: price ?? car.car.pricePerHour * Decimal(duration) / 60
+        case .destination: quote?.price
+        }
+    }
+
+    /// Free cancellation ends this long before the chosen start.
+    var refundDeadline: Date? {
+        selectedSlot.map { $0.startsAt.addingTimeInterval(-Double(freeCancellationHours) * 3600) }
+    }
+
+    /// Where the drawn route starts: the pickup pin, or the driver's rough area (their exact address stays hidden until confirmed).
+    var routeStart: CLLocationCoordinate2D? {
+        switch meetingPoint {
+        case .driverComesToRider: meetingLocation?.coordinate
+        default: CLLocationCoordinate2D(latitude: car.approximateLatitude, longitude: car.approximateLongitude)
+        }
+    }
+
+    /// The circle "Pick me up" pins should stay inside: the driver's radius around the car's rough location.
+    var pickupArea: PickerArea? {
+        car.driver.serviceRadiusKm.map { PickerArea(latitude: car.approximateLatitude, longitude: car.approximateLongitude, radiusKm: $0) }
+    }
+
+    var canSubmit: Bool {
+        guard selectedSlot != nil, totalPrice != nil, !isSubmitting else { return false }
+        return rideType == .joyride || (quote != nil && destination != nil)
+    }
 
     func isWorkingDay(_ day: Date) -> Bool {
         workingWeekdays?.contains(calendar.component(.weekday, from: day)) ?? true
@@ -99,11 +173,18 @@ final class NewRideModel {
     }
 
     func loadSlots() async {
+        guard let duration = effectiveDuration else {
+            slots = []
+            selectedSlot = nil
+            slotsState = .needsRoute
+            return
+        }
         slotsState = .loading
         do {
-            let response = try await cars.slots(carID: car.car.id, date: apiDate(selectedDay), durationMinutes: duration)
+            let response = try await cars.slots(carID: car.car.id, date: apiDate(selectedDay), durationMinutes: duration, type: rideType)
             slots = response.slots
             price = response.price
+            if let hours = response.freeCancellationHours { freeCancellationHours = hours }
             slotsState = .loaded
             if let selectedSlot, !slots.contains(selectedSlot) {
                 self.selectedSlot = nil
@@ -115,21 +196,42 @@ final class NewRideModel {
         }
     }
 
+    /// Asks the backend for the destination ride's distance and price. Called whenever the pins change.
+    func loadQuote() async {
+        guard let request = quoteRequest else {
+            quote = nil
+            quoteState = .idle
+            return
+        }
+        quoteState = .loading
+        do {
+            let fresh = try await rides.quote(request)
+            guard !Task.isCancelled else { return }
+            if fresh.durationMinutes != quote?.durationMinutes { selectedSlot = nil }
+            quote = fresh
+            freeCancellationHours = fresh.freeCancellationHours
+            quoteState = .idle
+        } catch {
+            if Task.isCancelled { return }
+            quote = nil
+            quoteState = .failed(error.localizedDescription)
+        }
+    }
+
     // MARK: Booking
 
     func requestRide() async {
-        guard let slot = selectedSlot, !isSubmitting else { return }
+        guard let slot = selectedSlot, let duration = effectiveDuration, !isSubmitting else { return }
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
 
-        var latitude: Double?
-        var longitude: Double?
-        if meetingPoint == .driverComesToRider {
+        var location = meetingPoint == .riderComesToDriver ? nil : meetingLocation
+        if meetingPoint == .driverComesToRider && location == nil {
+            // No pin dropped: pick the rider up where they are now.
             switch await LocationProvider.currentLocation() {
             case let .found(coordinate):
-                latitude = coordinate.latitude
-                longitude = coordinate.longitude
+                location = PickedLocation(latitude: coordinate.latitude, longitude: coordinate.longitude, address: nil)
             case .denied:
                 errorMessage = t("booking.new.error_location_denied", ["driver": car.driver.firstName])
                 return
@@ -139,17 +241,21 @@ final class NewRideModel {
             }
         }
 
-        let trimmedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isDestination = rideType == .destination
         let request = CreateRideRequest(
             carId: car.car.id,
             startsAt: slot.startsAt,
             durationMinutes: duration,
             meetingPointType: meetingPoint,
-            meetingLatitude: latitude,
-            meetingLongitude: longitude,
-            meetingAddress: meetingPoint == .riderComesToDriver || trimmedAddress.isEmpty ? nil : trimmedAddress,
-            note: trimmedNote.isEmpty ? nil : trimmedNote)
+            meetingLatitude: location?.latitude,
+            meetingLongitude: location?.longitude,
+            meetingAddress: location?.address,
+            note: trimmedNote.isEmpty ? nil : trimmedNote,
+            type: rideType,
+            destinationLatitude: isDestination ? destination?.latitude : nil,
+            destinationLongitude: isDestination ? destination?.longitude : nil,
+            destinationAddress: isDestination ? destination?.address : nil)
 
         do {
             let ride = try await rides.request(request)
@@ -207,7 +313,7 @@ extension MeetingPointType {
 
     func riderSubtitle(driver: String) -> String {
         switch self {
-        case .driverComesToRider: t("meeting.rider.pick_me_up_detail", ["driver": driver])
+        case .driverComesToRider: t("meeting.rider.pick_me_up_pin_detail", ["driver": driver])
         case .riderComesToDriver: t("meeting.rider.go_to_driver_detail", ["driver": driver])
         case .agreedLocation: t("meeting.rider.agree_detail")
         }

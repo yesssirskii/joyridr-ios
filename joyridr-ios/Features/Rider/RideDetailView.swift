@@ -31,9 +31,11 @@ struct RideDetailView: View {
 
                     BookingSection(t("ride.details")) {
                         VStack(alignment: .leading, spacing: 14) {
+                            LabeledValue(label: t("ride.type"), value: ride.rideType.title)
                             LabeledValue(label: t("ride.when"), value: whenText)
                             LabeledValue(label: t("ride.duration"), value: durationLabel(ride.durationMinutes))
                             meetingPoint
+                            RideDestinationDetails(ride: ride)
                             if let phone = ride.driver.phoneNumber {
                                 HStack {
                                     LabeledValue(label: t("ride.phone_of", ["name": model.driverFirstName]), value: phone)
@@ -50,9 +52,16 @@ struct RideDetailView: View {
                     }
 
                     BookingSection(t("ride.payment")) {
-                        HStack(alignment: .firstTextBaseline) {
-                            LabeledValue(label: paymentText, value: ride.price.price(ride.currency))
-                            Spacer()
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .firstTextBaseline) {
+                                LabeledValue(label: paymentText, value: ride.price.price(ride.currency))
+                                Spacer()
+                            }
+                            if [.awaitingPayment, .requested, .confirmed].contains(ride.status) {
+                                Label(refundText, systemImage: "arrow.uturn.backward.circle")
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
                         }
                     }
 
@@ -216,6 +225,13 @@ struct RideDetailView: View {
 
     private var whenText: String {
         "\(ride.startsAt.localized(.dateTime.weekday(.wide).day().month(.wide))), \(ride.startsAt.localized(date: .omitted, time: .shortened))–\(ride.endsAt.localized(date: .omitted, time: .shortened))"
+    }
+
+    private var refundText: String {
+        let time = ride.refundDeadline.localized(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+        return Date.now <= ride.refundDeadline
+            ? t("ride.rider.free_cancel_until", ["time": time])
+            : t("ride.rider.free_cancel_over", ["time": time])
     }
 
     private var paymentText: String {

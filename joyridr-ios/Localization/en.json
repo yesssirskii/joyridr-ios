@@ -23,7 +23,8 @@
     "delete": "Delete",
     "load_failed": "Couldn't load",
     "save": "Save",
-    "show_more": "Show more"
+    "show_more": "Show more",
+    "clear": "Clear"
   },
   "app": {
     "offline": {
@@ -232,8 +233,8 @@
     "rider": {
       "waiting_until": "{{driver}} has until {{time}} to confirm. You won't be charged until then.",
       "cancel_unconfirmed": "{{driver}} hasn't confirmed yet, so you won't be charged.",
-      "cancel_refund": "It's more than 24 hours before the ride, so you'll get a full refund.",
-      "cancel_no_refund": "It's less than 24 hours before the ride, so you won't get a refund.",
+      "cancel_refund": "It's more than {{hours}} hours before the ride, so you'll get a full refund.",
+      "cancel_no_refund": "It's less than {{hours}} hours before the ride, so you won't get a refund.",
       "your_note": "Your note",
       "title": "Your ride",
       "address_after_confirm": "{{title}}. The address appears once {{driver}} confirms.",
@@ -258,7 +259,9 @@
         "late_cancel": "This late cancellation wasn't refunded.",
         "expired": "{{driver}} didn't respond in time. You haven't been charged."
       },
-      "pay_now": "Pay {{price}}"
+      "pay_now": "Pay {{price}}",
+      "free_cancel_until": "Free cancellation until {{time}}.",
+      "free_cancel_over": "Free cancellation ended {{time}}. Cancelling now isn't refunded."
     },
     "details": "Ride details",
     "duration": "Duration",
@@ -332,7 +335,10 @@
         "late_cancel": "It was a late cancellation, so you still get paid.",
         "expired": "You didn't respond in time. {{name}} wasn't charged."
       }
-    }
+    },
+    "type": "Type",
+    "distance": "Distance",
+    "distance_value": "{{km}} km × {{price}}/km"
   },
   "reviews": {
     "stars": {
@@ -374,9 +380,26 @@
       "spot_prompt": "Suggested spot (optional)",
       "pick_time": "Pick a time",
       "request": "Request ride · {{price}}",
-      "charge_note": "You're only charged once {{driver}} confirms. Free cancellation up to 24 h before the ride.",
+      "charge_note": "You're only charged once {{driver}} confirms.",
       "error_location_denied": "Allow location access so {{driver}} knows where to pick you up, or choose another meeting option.",
-      "error_location_unavailable": "Couldn't find your location. Try again, or choose another meeting option."
+      "error_location_unavailable": "Couldn't find your location. Try again, or choose another meeting option.",
+      "ride_type": "Ride type",
+      "route": "Route",
+      "length_from_route": "The ride takes {{duration}}, based on the route.",
+      "pick_route_first": "Choose where you're going first. The free times depend on how long the drive takes.",
+      "pickup_title": "Pickup point",
+      "spot_title": "Meeting spot",
+      "destination_title": "Destination",
+      "pickup_pin_placeholder": "Choose the pickup point on the map",
+      "spot_pin_placeholder": "Suggest a spot on the map (optional)",
+      "destination": "Where to?",
+      "destination_placeholder": "Choose the destination on the map",
+      "route_hint": "Pin your pickup and destination to see the price.",
+      "distance": "{{km}} km",
+      "per_km": "{{price}} per km",
+      "pin_dropped": "Pinned on the map",
+      "cancellation_policy": "Free cancellation until {{time}} ({{hours}} h before). After that there's no refund.",
+      "route_hint_destination": "Pin your destination to see the price."
     },
     "sent": {
       "title": "Request sent!",
@@ -401,7 +424,8 @@
       "agree": "We'll agree on a spot",
       "pick_me_up_detail": "{{driver}} comes to your current location.",
       "go_to_driver_detail": "The address is shared once {{driver}} confirms.",
-      "agree_detail": "Suggest a place now, or sort it out in chat."
+      "agree_detail": "Suggest a place now, or sort it out in chat.",
+      "pick_me_up_pin_detail": "{{driver}} picks you up at the spot you pin on the map."
     }
   },
   "cars": {
@@ -499,7 +523,10 @@
       "review_note_new": "Our team reviews every car before JoyRiders can see it.",
       "review_note_edit": "Changing make, model, year or category sends the car back for review.",
       "cover": "Cover",
-      "remove_photo": "Remove photo"
+      "remove_photo": "Remove photo",
+      "price_per_km": "Price per km",
+      "price_per_km_note": "Destination rides only: riders pay this per km from pickup to destination. Leave empty to turn destination rides off for this car.",
+      "error_price_per_km": "Price per km should be between 0.10 and 100."
     }
   },
   "moderation": {
@@ -796,6 +823,51 @@
         "other": "{{count}} rides"
       },
       "load_failed": "Couldn't load all rides"
+    }
+  },
+  "ride_type": {
+    "joyride": "Joyride",
+    "destination": "Destination ride"
+  },
+  "route": {
+    "pickup": "Pickup",
+    "destination": "Destination"
+  },
+  "location_picker": {
+    "search": "Search for a place or address",
+    "unknown_address": "Pinned location",
+    "outside_area": "That's outside the area the driver picks up in. Move the pin closer.",
+    "confirm": "Use this location",
+    "my_location": "My location"
+  },
+  "payouts": {
+    "title": "Payouts",
+    "manage": "Payouts and earnings",
+    "account": "Payout account",
+    "ready": "Payouts are set up",
+    "how_it_works": "After each ride, your share (the price minus JOYRIDR's {{percent}}% fee) is sent to your account about 15 minutes after the ride ends. Stripe then pays it to your bank.",
+    "open_dashboard": "Open Stripe dashboard",
+    "setup_title": "Set up payouts to get paid",
+    "continue_setup_title": "Finish setting up payouts",
+    "setup_detail": "JOYRIDR pays drivers through Stripe. Add your details and bank account once; after that you get the price of every ride minus JOYRIDR's {{percent}}% fee. Payouts wait until this is done.",
+    "setup": "Set up payouts",
+    "continue_setup": "Continue setup",
+    "pending": "On the way",
+    "paid": "Paid out",
+    "history": "Recent payouts",
+    "empty": "Payouts for your rides show up here once they're completed.",
+    "of_price": "of {{price}}",
+    "ride_price": "Ride price",
+    "fee": "JOYRIDR fee",
+    "you_earn": "You earn",
+    "status": {
+      "not_due": "Paid out after the ride",
+      "scheduled": "Payout scheduled",
+      "scheduled_at": "Payout scheduled for {{time}}",
+      "waiting_for_setup": "Waiting for you to set up payouts",
+      "sent": "Sent",
+      "sent_at": "Sent {{time}}",
+      "none": "No payout (not charged)"
     }
   }
 }

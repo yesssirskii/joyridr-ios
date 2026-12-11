@@ -39,6 +39,9 @@ struct RideRequestCard: View {
                         Label(ride.car.name, systemImage: "car.fill")
                         Label(timeText, systemImage: "calendar")
                         Label(meetingText, systemImage: "mappin.and.ellipse")
+                        if let destination = destinationText {
+                            Label(destination, systemImage: "flag.checkered")
+                        }
                         if let note = ride.riderNote, !note.isEmpty {
                             Label("“\(note)”", systemImage: "text.bubble")
                                 .foregroundStyle(Theme.textSecondary)
@@ -83,6 +86,16 @@ struct RideRequestCard: View {
         let start = ride.startsAt.localized(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
         let end = ride.endsAt.localized(date: .omitted, time: .shortened)
         return "\(start) – \(end) (\(durationLabel(ride.durationMinutes)))"
+    }
+
+    /// "Destination: Samobor · 27.0 km" for destination rides.
+    private var destinationText: String? {
+        guard ride.isDestination, let destination = ride.destination else { return nil }
+        var text = "\(t("route.destination")): \(destination.address ?? t("location_picker.unknown_address"))"
+        if let km = ride.distanceKm {
+            text += " · \(km.formatted(.number.precision(.fractionLength(1)).locale(Localizer.shared.locale))) km"
+        }
+        return text
     }
 
     private var meetingText: String {
