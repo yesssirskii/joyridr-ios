@@ -1,6 +1,6 @@
 # JOYRIDR iOS
 
-SwiftUI app for JOYRIDR (iOS 27, Xcode 27). The backend lives in [`joyridr`](https://github.com/yesssirskii/joyridr).
+SwiftUI app for JOYRIDR (iOS 26+). The backend lives in [`joyridr`](https://github.com/yesssirskii/joyridr).
 
 ## Run it
 
@@ -51,6 +51,6 @@ joyridr-ios/
 
 How data flows: a screen owns an `@Observable` model (e.g. `ExploreModel`), the model calls a service (e.g. `CarsService`), the service calls `APIClient`, and the view re-renders when the model's properties change. `SessionStore` is shared through `.environment(...)`.
 
-## Not built yet
+## Documentation
 
-Chat, the driver's My cars and Schedule tabs (they show "coming soon" screens), Google/Apple sign-in, password reset, and the custom display font (`Theme.display` uses SF Pro Expanded as a stand-in).
+Functional, technical and architecture docs for the whole project live in the backend repo: [joyridr/docs](https://github.com/yesssirskii/joyridr/tree/dev/docs).
